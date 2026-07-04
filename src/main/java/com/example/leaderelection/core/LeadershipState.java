@@ -1,16 +1,16 @@
 package com.example.leaderelection.core;
 
 /**
- * Current leadership state of this instance.
+ * 当前实例的领导权状态。
  */
 public enum LeadershipState {
 
-    /** We currently hold the lease — we are the leader. */
+    /** 当前持有租约 — 我们是主节点。 */
     LEADER,
 
-    /** Another instance holds the lease — we are on standby. */
+    /** 其他实例持有租约 — 我们处于待命状态。 */
     FOLLOWER,
 
-    /** The service has not yet started or has been stopped. */
+    /** 服务尚未启动或已停止。 */
     STOPPED
 }

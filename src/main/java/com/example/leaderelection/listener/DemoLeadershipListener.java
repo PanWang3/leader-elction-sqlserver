@@ -5,10 +5,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * Demo listener that logs leadership transitions.
+ * 演示用监听器，记录领导权转换日志。
  * <p>
- * Replace this with your actual business logic — start a job scheduler,
- * toggle a feature flag, provision resources, etc.
+ * 请将其替换为实际的业务逻辑 — 启动作业调度器、
+ * 切换功能开关、分配资源等。
  */
 @Slf4j
 @Component
@@ -23,12 +23,12 @@ public class DemoLeadershipListener implements LeadershipListener {
         log.info("    expiresAt   : {}", lease.getExpiresAt());
         log.info("===========================================");
 
-        // TODO: Start leader-only work here.
-        // Examples:
-        //   - Start a scheduled job
-        //   - Begin processing a shared queue
-        //   - Take ownership of external resources
-        //   - Enable a feature flag
+        // TODO: 在此处启动主节点专属工作。
+        // 示例：
+        //   - 启动定时任务
+        //   - 开始处理共享队列
+        //   - 接管外部资源
+        //   - 启用功能开关
     }
 
     @Override
@@ -37,12 +37,12 @@ public class DemoLeadershipListener implements LeadershipListener {
         log.warn("<<< LEADERSHIP LOST >>>");
         log.warn("===========================================");
 
-        // TODO: Stop leader-only work here.
-        // Examples:
-        //   - Stop the scheduled job
-        //   - Drain and flush the in-flight queue
-        //   - Release external resources
-        //   - Disable a feature flag
+        // TODO: 在此处停止主节点专属工作。
+        // 示例：
+        //   - 停止定时任务
+        //   - 排空并刷新进行中的队列
+        //   - 释放外部资源
+        //   - 关闭功能开关
     }
 
     @Override

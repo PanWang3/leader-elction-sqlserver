@@ -8,8 +8,8 @@ import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 
 /**
- * Lifecycle hooks — start the election engine after the application is
- * fully ready, and gracefully yield leadership on shutdown.
+ * 生命周期钩子 — 在应用完全就绪后启动选举引擎，
+ * 并在优雅关闭时主动让出领导权。
  */
 @Slf4j
 @Configuration

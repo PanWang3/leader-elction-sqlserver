@@ -12,19 +12,19 @@ import java.time.temporal.ChronoUnit;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Scheduler that drives the election cycle and periodic housekeeping.
+ * 驱动选举周期和定期清理的调度器。
  * <p>
- * Three independent schedules:
+ * 包含三个独立的调度任务：
  * <ol>
- *   <li><b>Heartbeat tick</b> — fires at {@code heartbeatIntervalSeconds}.
- *       Only the leader acts; followers skip.</li>
- *   <li><b>Election tick</b> — fires at {@code electionIntervalSeconds}.
- *       Only followers act; the leader skips.</li>
- *   <li><b>Housekeeping</b> — low-frequency cleanup of long-expired rows.</li>
+ *   <li><b>心跳周期</b> — 按 {@code heartbeatIntervalSeconds} 频率触发。
+ *       仅主节点执行；从节点跳过。</li>
+ *   <li><b>选举周期</b> — 按 {@code electionIntervalSeconds} 频率触发。
+ *       仅从节点执行；主节点跳过。</li>
+ *   <li><b>清理任务</b> — 低频清理已长期过期的行记录。</li>
  * </ol>
  * <p>
- * This split lets the leader heartbeat aggressively (e.g. every 5 s) while
- * followers poll lazily (e.g. every 15 s) to reduce database load.
+ * 这种分离设计允许主节点以较高频率发送心跳（如每 5 秒），
+ * 而从节点以较低频率轮询（如每 15 秒），以减少数据库负载。
  */
 @Slf4j
 @Component
@@ -43,7 +43,7 @@ public class LeaderElectionScheduler {
     }
 
     /**
-     * Heartbeat — leader-only tick. Refreshes the lease to prevent expiry.
+     * 心跳 — 仅主节点执行。刷新租约以防止过期。
      */
     @Scheduled(fixedRateString = "#{leaderElectionProperties.heartbeatIntervalSeconds * 1000L}")
     public void heartbeatTick() {
@@ -55,7 +55,7 @@ public class LeaderElectionScheduler {
     }
 
     /**
-     * Election — follower-only tick. Attempts to acquire the lease.
+     * 选举 — 仅从节点执行。尝试获取租约。
      */
     @Scheduled(fixedRateString = "#{leaderElectionProperties.electionIntervalSeconds * 1000L}")
     public void electionTick() {
@@ -67,9 +67,8 @@ public class LeaderElectionScheduler {
     }
 
     /**
-     * Housekeeping — prunes lease rows that expired more than 2× the
-     * lease duration ago (generous window to avoid pruning rows useful
-     * for diagnostics).
+     * 清理任务 — 删除已过期超过 2 倍租约时长的行记录
+     * （留有充足的窗口，避免误删对诊断有用的行）。
      */
     @Scheduled(fixedRate = 1, timeUnit = TimeUnit.HOURS)
     public void housekeeping() {

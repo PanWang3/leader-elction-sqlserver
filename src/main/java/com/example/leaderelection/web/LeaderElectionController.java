@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Lightweight REST API for inspecting and managing the election state.
+ * 用于查看和管理选举状态的轻量级 REST API。
  */
 @RestController
 @RequestMapping("/api/election")
@@ -22,7 +22,7 @@ public class LeaderElectionController {
         this.service = service;
     }
 
-    // ── Read endpoints ───────────────────────────────────────────────
+    // ── 只读端点 ───────────────────────────────────────────────────────
 
     @GetMapping("/status")
     public Map<String, Object> status() {
@@ -40,7 +40,7 @@ public class LeaderElectionController {
             result.put("lease", leaseMap);
         });
 
-        // Also show who the DB says the current leader is
+        // 同时展示数据库中记录的当前主节点信息
         service.findCurrentLeader().ifPresent(l -> {
             Map<String, Object> leaderMap = new LinkedHashMap<>();
             leaderMap.put("instanceId", l.getInstanceId());
@@ -61,19 +61,17 @@ public class LeaderElectionController {
         return Map.of("isLeader", service.isLeader());
     }
 
-    // ── Write / admin endpoints ───────────────────────────────────────
+    // ── 写入 / 管理端点 ───────────────────────────────────────────────
 
     /**
-     * Force a specific instance to become the leader.
+     * 强制指定实例成为主节点。
      * <p>
-     * This atomically revokes the current lease (if any) and grants a fresh
-     * lease to the designated instance. The target instance will discover
-     * its leadership on its next election tick.
+     * 此操作原子性地撤销当前租约（如果存在）并为指定实例授予新租约。
+     * 目标实例将在其下一次选举周期中发现自己的领导权。
      * <p>
-     * Call this on ANY instance — it does not need to be the current
-     * leader or the target.
+     * 可在任意实例上调用 — 无需是当前主节点或目标实例。
      *
-     * @param instanceId the instance that should become leader
+     * @param instanceId 应成为主节点的实例标识
      */
     @PostMapping("/force-leader")
     public ResponseEntity<Map<String, Object>> forceLeader(@RequestParam String instanceId) {
@@ -96,10 +94,10 @@ public class LeaderElectionController {
     }
 
     /**
-     * Make the receiving instance the leader.
+     * 将接收请求的实例推举为主节点。
      * <p>
-     * Convenience endpoint — equivalent to
-     * {@code POST /api/election/force-leader?instanceId=<this-instance>}.
+     * 便捷端点 — 等效于
+     * {@code POST /api/election/force-leader?instanceId=<当前实例>}。
      */
     @PostMapping("/elect-me")
     public ResponseEntity<Map<String, Object>> electMe() {
@@ -119,7 +117,7 @@ public class LeaderElectionController {
     }
 
     /**
-     * Voluntarily yield leadership. This instance will become a follower.
+     * 主动让出领导权。本实例将成为从节点。
      */
     @PostMapping("/yield")
     public ResponseEntity<Map<String, Object>> yield() {

@@ -13,16 +13,14 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Core leader-election engine.
+ * 核心主节点选举引擎。
  * <p>
- * This is the heart of the system — it holds the current leadership state, the
- * latest lease object (when leader), and orchestrates CAS attempts, heartbeats,
- * and listener callbacks.
+ * 这是整个系统的核心 — 它持有当前的领导权状态、最新的租约对象（当为主节点时），
+ * 并协调 CAS 尝试、心跳和监听器回调。
  * <p>
- * <b>Thread safety:</b> all mutable state is guarded by
- * {@link LeaderLease#getVersion() version} comparison on the lease, and a
- * monotonic state machine for leadership transitions. The scheduler and
- * health-check endpoints can safely read current state.
+ * <b>线程安全：</b>所有可变状态通过租约的 {@link LeaderLease#getVersion() 版本号}
+ * 比较以及领导权转换的单调状态机来保证安全。
+ * 调度器和健康检查端点可以安全地读取当前状态。
  */
 @Slf4j
 @Service
@@ -32,13 +30,13 @@ public class LeaderElectionService {
     private final LeaderElectionRepository repo;
     private final List<LeadershipListener> listeners = new CopyOnWriteArrayList<>();
 
-    /** Current leadership state — visible to Actuator health checks. */
+    /** 当前的领导权状态 — 对 Actuator 健康检查可见。 */
     private final AtomicReference<LeadershipState> state =
             new AtomicReference<>(LeadershipState.STOPPED);
 
     /**
-     * The current lease object. Non-null only when we are the leader.
-     * Guarded by {@code synchronized(this)} during CAS transitions.
+     * 当前的租约对象。仅当我们是主节点时非空。
+     * 在 CAS 转换期间由 {@code synchronized(this)} 保护。
      */
     private final AtomicReference<LeaderLease> currentLease = new AtomicReference<>();
 
@@ -48,24 +46,24 @@ public class LeaderElectionService {
         this.repo = repo;
     }
 
-    // ── Lifecycle ────────────────────────────────────────────────────
+    // ── 生命周期 ──────────────────────────────────────────────────────
 
     /**
-     * Called once at application startup. Creates the table if missing
-     * and immediately attempts to acquire leadership.
+     * 在应用启动时调用一次。如果表不存在则创建，
+     * 并立即尝试获取领导权。
      */
     public void start() {
         repo.ensureTableExists(props.getTableName());
         state.set(LeadershipState.FOLLOWER);
         log.info("Leader election engine started. instanceId={}, group={}",
                 props.getInstanceId(), props.getElectionGroup());
-        // Kick off an immediate election attempt; the scheduler will take over after.
+        // 立即发起一次选举尝试；之后由调度器接管。
         doAcquire(Instant.now());
     }
 
     /**
-     * Called during graceful shutdown. Yields leadership so another
-     * instance can take over without waiting for lease expiry.
+     * 在优雅关闭时调用。主动让出领导权，以便其他实例
+     * 无需等待租约过期即可接管。
      */
     public void stop() {
         log.info("Leader election engine stopping…");
@@ -74,41 +72,41 @@ public class LeaderElectionService {
         log.info("Leader election engine stopped.");
     }
 
-    // ── Public API ───────────────────────────────────────────────────
+    // ── 公共 API ───────────────────────────────────────────────────────
 
-    /** Register a listener — safe to call at any time. */
+    /** 注册监听器 — 可在任意时刻安全调用。 */
     public void addListener(LeadershipListener listener) {
         listeners.add(listener);
     }
 
-    /** Current leadership state. */
+    /** 当前的领导权状态。 */
     public LeadershipState getState() {
         return state.get();
     }
 
-    /** Convenience: true when we are the leader. */
+    /** 便捷方法：当为主节点时返回 true。 */
     public boolean isLeader() {
         return state.get() == LeadershipState.LEADER;
     }
 
-    /** The lease we hold (only valid when isLeader()). */
+    /** 当前持有的租约（仅在 isLeader() 为 true 时有效）。 */
     public Optional<LeaderLease> getCurrentLease() {
         return Optional.ofNullable(currentLease.get());
     }
 
-    /** Read who the current leader is from the database. */
+    /** 从数据库中查询当前的主节点是谁。 */
     public Optional<LeaderLease> findCurrentLeader() {
         return repo.findCurrentLeader(props.getTableName(),
                 props.getElectionGroup(), Instant.now());
     }
 
-    // ── Election cycle (called by scheduler) ─────────────────────────
+    // ── 选举周期（由调度器调用）────────────────────────────────────────
 
     /**
-     * Heartbeat tick — only called when we believe we are the leader.
-     * Refreshes the lease. If the CAS fails, we transition to FOLLOWER.
+     * 心跳周期 — 仅当我们认为自己是主节点时调用。
+     * 刷新租约。如果 CAS 失败，则转换为 FOLLOWER 状态。
      *
-     * <p>This method is idempotent and safe to call at any frequency.
+     * <p>此方法是幂等的，可以任意频率安全调用。
      */
     public void heartbeat() {
         if (state.get() != LeadershipState.LEADER) {
@@ -118,10 +116,10 @@ public class LeaderElectionService {
     }
 
     /**
-     * Election tick — only called when we are a follower.
-     * Attempts to acquire the lease. If successful, we become LEADER.
+     * 选举周期 — 仅当我们是从节点时调用。
+     * 尝试获取租约。如果成功，则成为 LEADER。
      *
-     * <p>This method is idempotent and safe to call at any frequency.
+     * <p>此方法是幂等的，可以任意频率安全调用。
      */
     public void tryElect() {
         if (state.get() != LeadershipState.FOLLOWER) {
@@ -130,13 +128,13 @@ public class LeaderElectionService {
         doAcquire(Instant.now());
     }
 
-    // ── Internal ─────────────────────────────────────────────────────
+    // ── 内部实现 ───────────────────────────────────────────────────────
 
     private void doHeartbeat(Instant now) {
         LeaderLease lease = currentLease.get();
         if (lease == null) {
-            // Defensive: state says LEADER but no lease object.
-            // This shouldn't happen, but if it does, revert to follower.
+            // 防御：状态为 LEADER 但没有租约对象。
+            // 这在正常情况下不应发生，但如果发生了，则回退为从节点。
             log.warn("State is LEADER but lease is null — resetting to FOLLOWER");
             state.set(LeadershipState.FOLLOWER);
             return;
@@ -151,13 +149,13 @@ public class LeaderElectionService {
                 now);
 
         if (refreshed.isPresent()) {
-            // Heartbeat succeeded — update lease and notify listeners.
+            // 心跳成功 — 更新租约并通知监听器。
             LeaderLease newLease = refreshed.get();
             currentLease.set(newLease);
             log.debug("Heartbeat OK: version={}, expiresAt={}",
                     newLease.getVersion(), newLease.getExpiresAt());
 
-            // Fire heartbeat callbacks.
+            // 触发心跳回调。
             for (LeadershipListener listener : listeners) {
                 try {
                     listener.onHeartbeatSuccess(newLease);
@@ -166,7 +164,7 @@ public class LeaderElectionService {
                 }
             }
         } else {
-            // Heartbeat failed — we've been preempted or our lease expired.
+            // 心跳失败 — 我们被抢占或租约已过期。
             log.warn("Heartbeat failed — lost leadership. version={}", lease.getVersion());
             state.set(LeadershipState.FOLLOWER);
             currentLease.set(null);
@@ -194,27 +192,23 @@ public class LeaderElectionService {
         }
     }
 
-    // ── Forced leadership ────────────────────────────────────────────
+    // ── 强制领导权 ────────────────────────────────────────────────────
 
     /**
-     * Force a designated instance to become the leader, revoking any
-     * existing lease regardless of whether it has expired.
+     * 强制指定实例成为主节点，撤销任何现有租约（无论是否已过期）。
      * <p>
-     * This is an admin operation — callable from any instance via the
-     * REST API. It atomically deletes all rows for this election group
-     * and inserts a fresh lease for the designated instance.
+     * 这是一个管理操作 — 可通过 REST API 从任意实例调用。
+     * 它原子性地删除该选举组的所有行，并为指定实例插入一条新租约。
      * <p>
-     * <b>Side effect on the calling instance:</b>
+     * <b>对调用方实例的副作用：</b>
      * <ul>
-     *   <li>If the caller is currently the leader and designates itself, the
-     *       local lease object is refreshed.</li>
-     *   <li>If the caller is currently the leader and designates someone else,
-     *       the local state transitions to FOLLOWER.</li>
-     *   <li>If the caller is a follower, its local state is unaffected.</li>
+     *   <li>如果调用方当前是主节点且指定自己，则本地租约对象会被刷新。</li>
+     *   <li>如果调用方当前是主节点但指定了其他实例，则本地状态转换为 FOLLOWER。</li>
+     *   <li>如果调用方是从节点，其本地状态不受影响。</li>
      * </ul>
      *
-     * @param instanceId the instance that should become leader
-     * @return true if the operation succeeded
+     * @param instanceId 应成为主节点的实例标识
+     * @return 操作是否成功
      */
     public boolean forceLeader(String instanceId) {
         try {
@@ -229,16 +223,16 @@ public class LeaderElectionService {
             log.info("Forced leadership to instanceId={}, version={}, expiresAt={}",
                     instanceId, lease.getVersion(), lease.getExpiresAt());
 
-            // Update local state depending on who was designated.
+            // 根据被指定的实例更新本地状态。
             if (props.getInstanceId().equals(instanceId)) {
-                // We are the new leader.
+                // 我们是新的主节点。
                 LeadershipState previous = state.getAndSet(LeadershipState.LEADER);
                 currentLease.set(lease);
                 if (previous != LeadershipState.LEADER) {
                     fireLeaderAcquired(lease);
                 }
             } else {
-                // Someone else was designated — if we were leader, we aren't anymore.
+                // 其他实例被指定 — 如果我们之前是主节点，现在不再是了。
                 if (state.get() == LeadershipState.LEADER) {
                     currentLease.set(null);
                     state.set(LeadershipState.FOLLOWER);
@@ -254,26 +248,24 @@ public class LeaderElectionService {
     }
 
     /**
-     * Elect the calling instance as leader — convenience wrapper around
-     * {@link #forceLeader(String)}.
+     * 将调用方实例推举为主节点 — {@link #forceLeader(String)} 的便捷包装。
      *
-     * @return true if the operation succeeded
+     * @return 操作是否成功
      */
     public boolean electMe() {
         return forceLeader(props.getInstanceId());
     }
 
-    // ── Voluntary yield (public) ─────────────────────────────────────
+    // ── 主动让出（公共） ───────────────────────────────────────────────
 
     /**
-     * Public API for voluntary leadership yield. Callable from the REST
-     * endpoint or admin tooling.
+     * 主动让出领导权的公共 API。可从 REST 端点或管理工具调用。
      */
     public void yield() {
         yieldIfLeader();
     }
 
-    // ── Voluntary yield (internal) ────────────────────────────────────
+    // ── 主动让出（内部） ───────────────────────────────────────────────
 
     private void yieldIfLeader() {
         if (state.get() != LeadershipState.LEADER) {
@@ -292,7 +284,7 @@ public class LeaderElectionService {
         fireLeaderLost();
     }
 
-    // ── Listener helpers ─────────────────────────────────────────────
+    // ── 监听器辅助方法 ─────────────────────────────────────────────────
 
     private void fireLeaderAcquired(LeaderLease lease) {
         for (LeadershipListener listener : listeners) {

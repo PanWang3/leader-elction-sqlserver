@@ -6,30 +6,30 @@ import lombok.Value;
 import java.time.Instant;
 
 /**
- * Domain model representing a single row in the leader-election lease table.
+ * 领域模型，对应主节点选举租约表中的一行记录。
  */
 @Value
 @Builder
 public class LeaderLease {
 
-    /** Election group name — partitions the table so multiple elections can coexist. */
+    /** 选举组名称 — 用于分区，使多个选举可以共存于同一张表。 */
     String electionGroup;
 
-    /** Instance that currently holds (or last held) the lease. */
+    /** 当前持有（或最近持有）租约的实例标识。 */
     String instanceId;
 
-    /** Monotonically-increasing version used for optimistic-locking CAS. */
+    /** 单调递增的版本号，用于乐观锁 CAS 操作。 */
     long version;
 
-    /** Absolute UTC timestamp at which this lease expires. */
+    /** 租约过期的绝对 UTC 时间戳。 */
     Instant expiresAt;
 
-    /** When the lease was last acquired or refreshed. */
+    /** 上次获取或刷新租约的时间。 */
     Instant lastHeartbeatAt;
 
-    // ── Derived helpers ──────────────────────────────────────────────
+    // ── 派生辅助方法 ──────────────────────────────────────────────────
 
-    /** True when {@code now} is strictly before {@link #expiresAt}. */
+    /** 当 {@code now} 严格早于 {@link #expiresAt} 时返回 true。 */
     public boolean isValidAt(Instant now) {
         return now.isBefore(expiresAt);
     }

@@ -36,10 +36,10 @@ class LeaderElectionIntegrationTest {
         service.start();
     }
 
-    // ── Basic lifecycle ──────────────────────────────────────────────
+    // ── 基本生命周期 ──────────────────────────────────────────────────
 
     @Test
-    @DisplayName("Should acquire leadership when no lease exists")
+    @DisplayName("当不存在租约时应成功获取领导权")
     void shouldAcquireLeadershipWhenTableIsEmpty() {
         // When
         service.tryElect();
@@ -50,16 +50,16 @@ class LeaderElectionIntegrationTest {
     }
 
     @Test
-    @DisplayName("Should not acquire leadership when another instance holds a valid lease")
+    @DisplayName("当其他实例持有有效租约时不应获取领导权")
     void shouldNotAcquireWhenAnotherInstanceIsLeader() {
-        // Given — another instance acquires first
+        // Given — 其他实例先获取
         LeaderElectionService otherService = new LeaderElectionService(
                 propsWithId("other-instance"), repo);
         otherService.start();
         otherService.tryElect();
         assertThat(otherService.isLeader()).isTrue();
 
-        // When — we try
+        // When — 我们尝试
         service.tryElect();
 
         // Then
@@ -67,16 +67,16 @@ class LeaderElectionIntegrationTest {
     }
 
     @Test
-    @DisplayName("Should take over leadership after lease expires")
+    @DisplayName("租约过期后应能接管领导权")
     void shouldTakeOverAfterLeaseExpires() throws Exception {
-        // Given — another instance is leader
+        // Given — 其他实例是主节点
         LeaderElectionProperties otherProps = propsWithId("other-instance");
         LeaderElectionService otherService = new LeaderElectionService(otherProps, repo);
         otherService.start();
         otherService.tryElect();
         assertThat(otherService.isLeader()).isTrue();
 
-        // When — the lease expires and we try to acquire
+        // When — 租约过期后我们尝试获取
         long sleepMs = (props.getLeaseDurationSeconds() + 1) * 1000L;
         Thread.sleep(sleepMs);
 
@@ -87,10 +87,10 @@ class LeaderElectionIntegrationTest {
         assertThat(service.getCurrentLease()).isPresent();
     }
 
-    // ── Heartbeat ────────────────────────────────────────────────────
+    // ── 心跳 ──────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("Heartbeat should extend the lease")
+    @DisplayName("心跳应能延长租约")
     void heartbeatShouldExtendLease() throws Exception {
         // Given
         service.tryElect();
@@ -98,7 +98,7 @@ class LeaderElectionIntegrationTest {
         LeaderLease leaseBefore = service.getCurrentLease().orElseThrow();
         long versionBefore = leaseBefore.getVersion();
 
-        // When — wait a bit then heartbeat
+        // When — 稍等片刻后发送心跳
         Thread.sleep(500);
         service.heartbeat();
 
@@ -109,30 +109,30 @@ class LeaderElectionIntegrationTest {
     }
 
     @Test
-    @DisplayName("Heartbeat should fail when another instance preempts us")
+    @DisplayName("被其他实例抢占后心跳应失败")
     void heartbeatShouldFailWhenPreempted() throws Exception {
-        // Given — we are leader
+        // Given — 我们是主节点
         service.tryElect();
         assertThat(service.isLeader()).isTrue();
 
-        // When — another instance takes over (simulate by directly updating via repo)
+        // When — 其他实例接管（通过直接操作仓库模拟）
         LeaderElectionProperties otherProps = propsWithId("other-instance");
         LeaderElectionService otherService = new LeaderElectionService(otherProps, repo);
         otherService.start();
-        // Force expiry of our lease so other can take it
+        // 让我们的租约过期，以便其他实例可以获取
         Thread.sleep((props.getLeaseDurationSeconds() + 1) * 1000L);
         otherService.tryElect();
         assertThat(otherService.isLeader()).isTrue();
 
-        // Then — our heartbeat should fail
+        // Then — 我们的心跳应失败
         service.heartbeat();
         assertThat(service.isLeader()).isFalse();
     }
 
-    // ── Leadership lifecycle events ──────────────────────────────────
+    // ── 领导权生命周期事件 ────────────────────────────────────────────
 
     @Test
-    @DisplayName("Should fire onLeaderAcquired when becoming leader")
+    @DisplayName("成为主节点时应触发 onLeaderAcquired")
     void shouldFireOnLeaderAcquired() throws Exception {
         // Given
         CountDownLatch latch = new CountDownLatch(1);
@@ -155,7 +155,7 @@ class LeaderElectionIntegrationTest {
     }
 
     @Test
-    @DisplayName("Should fire onLeaderLost when yielding")
+    @DisplayName("让出领导权时应触发 onLeaderLost")
     void shouldFireOnLeaderLost() throws Exception {
         // Given
         service.tryElect();
@@ -177,10 +177,10 @@ class LeaderElectionIntegrationTest {
         assertThat(service.getState()).isEqualTo(LeadershipState.STOPPED);
     }
 
-    // ── Current leader lookup ────────────────────────────────────────
+    // ── 当前主节点查询 ────────────────────────────────────────────────
 
     @Test
-    @DisplayName("Should return current leader from database")
+    @DisplayName("应能从数据库查询当前主节点")
     void shouldReturnCurrentLeaderFromDatabase() {
         // Given
         service.tryElect();
@@ -194,7 +194,7 @@ class LeaderElectionIntegrationTest {
         assertThat(leader.get().getInstanceId()).isEqualTo(props.getInstanceId());
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────
+    // ── 辅助方法 ──────────────────────────────────────────────────────
 
     private LeaderElectionProperties propsWithId(String instanceId) {
         LeaderElectionProperties p = new LeaderElectionProperties();

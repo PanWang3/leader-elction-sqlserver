@@ -6,17 +6,16 @@ import org.springframework.boot.actuate.health.HealthIndicator;
 import org.springframework.stereotype.Component;
 
 /**
- * Exposes leadership status via Spring Boot Actuator's /actuator/health.
+ * 通过 Spring Boot Actuator 的 /actuator/health 端点暴露领导权状态。
  * <p>
- * The health check returns:
+ * 健康检查返回值：
  * <ul>
- *   <li>{@code UP} when we are the leader.</li>
- *   <li>{@code OUT_OF_SERVICE} when we are a follower (healthy, but not the leader).</li>
- *   <li>{@code DOWN} when the engine is stopped.</li>
+ *   <li>{@code UP} — 当前实例为主节点。</li>
+ *   <li>{@code OUT_OF_SERVICE} — 当前实例为从节点（健康，但不是主节点）。</li>
+ *   <li>{@code DOWN} — 选举引擎已停止。</li>
  * </ul>
  * <p>
- * This is useful for load-balancer / Kubernetes readiness probes —
- * route traffic only to the leader.
+ * 可用于负载均衡器 / Kubernetes 就绪探针 — 仅将流量路由到主节点。
  */
 @Component
 public class LeaderElectionHealthIndicator implements HealthIndicator {

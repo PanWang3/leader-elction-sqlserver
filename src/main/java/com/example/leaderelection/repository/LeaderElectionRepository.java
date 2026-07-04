@@ -12,10 +12,10 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * Data-access layer for the leader-election lease table.
+ * 主节点选举租约表的数据访问层。
  * <p>
- * All CAS (compare-and-swap) operations are single-statement atomic via
- * UPDATE … OUTPUT … so there is zero window between read and write.
+ * 所有 CAS（比较并交换）操作均通过 UPDATE … OUTPUT … 实现为单语句原子操作，
+ * 读写之间不存在时间窗口。
  */
 @Repository
 public class LeaderElectionRepository {
@@ -34,11 +34,11 @@ public class LeaderElectionRepository {
         this.jdbc = jdbc;
     }
 
-    // ── DDL helpers (run programmatically or via schema.sql) ─────────
+    // ── DDL 辅助（可通过代码或 schema.sql 执行）────────────────────────
 
     /**
-     * Idempotent DDL — creates the lease table if it does not exist.
-     * Safe to call on every startup.
+     * 幂等 DDL — 如果租约表不存在则创建。
+     * 每次启动时均可安全调用。
      */
     @Transactional
     public void ensureTableExists(String tableName) {
@@ -61,23 +61,23 @@ public class LeaderElectionRepository {
         jdbc.execute(sql);
     }
 
-    // ── Core CAS primitives ──────────────────────────────────────────
+    // ── 核心 CAS 原语 ──────────────────────────────────────────────────
 
     /**
-     * Try to become leader via an atomic INSERT-if-not-exists-or-UPDATE-if-expired
-     * using a single MERGE statement.
+     * 通过单条 MERGE 语句以原子方式实现"不存在则插入，已过期则更新"，
+     * 尝试成为主节点。
      * <p>
-     * Returns the resulting row ONLY when this instance won (i.e. the row
-     * now belongs to us with our new version). Returns empty otherwise.
+     * 仅当本实例胜出时（即该行现在属于我们且带有新的版本号）才返回结果行。
+     * 否则返回空。
      * <p>
-     * <b>Atomicity guarantee:</b> MERGE + OUTPUT is a single atomic
-     * statement under READ COMMITTED (and higher) isolation levels.
+     * <b>原子性保证：</b>MERGE + OUTPUT 在 READ COMMITTED（及更高）
+     * 隔离级别下是一条原子语句。
      *
-     * @param group      election group name
-     * @param instanceId our instance id
-     * @param leaseDurationSeconds lease TTL in seconds
-     * @param now        current instant (passed in for testability)
-     * @return the lease row if we acquired leadership, empty otherwise
+     * @param group              选举组名称
+     * @param instanceId         本实例标识
+     * @param leaseDurationSeconds 租约 TTL（秒）
+     * @param now                当前时刻（传入参数便于测试）
+     * @return 若获得领导权则返回租约行，否则返回空
      */
     @Transactional
     public Optional<LeaderLease> tryAcquireLease(String tableName,
@@ -119,19 +119,18 @@ public class LeaderElectionRepository {
             );
             return Optional.ofNullable(lease);
         } catch (EmptyResultDataAccessException e) {
-            // MERGE matched the row but it was NOT expired — someone else is leader.
+            // MERGE 匹配到了行但它未过期 — 其他实例是主节点。
             return Optional.empty();
         }
     }
 
     /**
-     * Refresh the leader's own lease (heartbeat) via optimistic locking.
+     * 通过乐观锁刷新主节点自身租约（心跳）。
      * <p>
-     * Only succeeds when our instance still holds the row AND our
-     * {@code expectedVersion} matches — otherwise some other instance has
-     * taken over. This is the canonical CAS pattern.
+     * 仅当本实例仍持有该行且 {@code expectedVersion} 匹配时才会成功 —
+     * 否则表示其他实例已接管。这是经典的 CAS 模式。
      *
-     * @return the updated lease if the heartbeat succeeded, empty otherwise
+     * @return 若心跳成功则返回更新后的租约，否则返回空
      */
     @Transactional
     public Optional<LeaderLease> refreshLease(String tableName,
@@ -165,7 +164,7 @@ public class LeaderElectionRepository {
                     group,
                     instanceId,
                     expectedVersion,
-                    Timestamp.from(now)    // expires_at > ? — still valid
+                    Timestamp.from(now)    // expires_at > ? — 仍然有效
             );
             return Optional.ofNullable(lease);
         } catch (EmptyResultDataAccessException e) {
@@ -174,7 +173,7 @@ public class LeaderElectionRepository {
     }
 
     /**
-     * Read whoever currently holds a valid lease (the current leader).
+     * 查询当前持有有效租约的实例（即当前主节点）。
      */
     public Optional<LeaderLease> findCurrentLeader(String tableName,
                                                     String group,
@@ -197,7 +196,7 @@ public class LeaderElectionRepository {
     }
 
     /**
-     * Read our own lease row regardless of expiry (useful for diagnostics).
+     * 查询本实例自身的租约行（无论是否过期，用于诊断）。
      */
     public Optional<LeaderLease> findOwnLease(String tableName,
                                                String group,
@@ -218,8 +217,8 @@ public class LeaderElectionRepository {
     }
 
     /**
-     * Voluntarily yield leadership — delete our row so another instance
-     * can immediately acquire without waiting for expiry.
+     * 主动让出领导权 — 删除本实例的行记录，
+     * 使其他实例无需等待过期即可立即获取。
      */
     @Transactional
     public boolean yieldLeadership(String tableName, String group, String instanceId) {
@@ -232,19 +231,18 @@ public class LeaderElectionRepository {
     }
 
     /**
-     * Force a specific instance to become leader by atomically revoking
-     * any existing lease (expired or not) and granting a fresh one to the
-     * designated instance.
+     * 强制指定实例成为主节点，原子性地撤销任何现有租约（无论是否过期）
+     * 并为指定实例授予新租约。
      * <p>
-     * Implemented as a two-step operation within a single transaction:
+     * 在单个事务中通过两步操作实现：
      * <ol>
-     *   <li>DELETE all rows for this election group (revoke current leader).</li>
-     *   <li>INSERT a new row for the designated instance.</li>
+     *   <li>DELETE 该选举组的所有行（撤销当前主节点）。</li>
+     *   <li>INSERT 指定实例的新行。</li>
      * </ol>
-     * This is atomic under READ COMMITTED isolation with the HOLDLOCK hint
-     * on the delete, which acquires a range lock preventing concurrent inserts.
+     * 在 READ COMMITTED 隔离级别下配合 DELETE 上的 HOLDLOCK 提示，
+     * 此操作是原子性的 — HOLDLOCK 获取范围锁，阻止并发插入。
      *
-     * @return the newly created lease
+     * @return 新创建的租约
      */
     @Transactional
     public LeaderLease forceLeader(String tableName,
@@ -252,15 +250,15 @@ public class LeaderElectionRepository {
                                     String instanceId,
                                     int leaseDurationSeconds,
                                     Instant now) {
-        // Step 1: Revoke ALL current leases for this group.
-        // HOLDLOCK ensures no concurrent insert can slip in before our insert.
+        // 步骤 1：撤销该组的所有当前租约。
+        // HOLDLOCK 确保在我们的插入之前不会有并发插入混入。
         String deleteSql = String.format("""
                 DELETE FROM dbo.%s WITH (HOLDLOCK)
                  WHERE election_group = ?
                 """, tableName);
         jdbc.update(deleteSql, group);
 
-        // Step 2: Grant a fresh lease to the designated instance.
+        // 步骤 2：为指定实例授予新租约。
         Instant expiresAt = now.plusSeconds(leaseDurationSeconds);
         String insertSql = String.format("""
                 INSERT INTO dbo.%s (election_group, instance_id, version, expires_at, last_heartbeat_at)
@@ -279,8 +277,8 @@ public class LeaderElectionRepository {
     }
 
     /**
-     * Clean up expired leases older than the given cutoff.
-     * Housekeeping — call periodically (e.g. once an hour).
+     * 清理早于指定截止时间的过期租约。
+     * 定期调用的清理任务（如每小时一次）。
      */
     @Transactional
     public int deleteExpiredLeases(String tableName, Instant cutoff) {
