@@ -1,0 +1,40 @@
+# ============================================================================
+# Leader Election — Application Configuration
+# ============================================================================
+
+spring:
+  application:
+    name: leader-election
+
+  # ── SQL Server connection ───────────────────────────────────────────
+  datasource:
+    url: jdbc:sqlserver://localhost:1433;databaseName=your_db;encrypt=true;trustServerCertificate=true
+    username: sa
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 10000
+      idle-timeout: 300000
+      max-lifetime: 600000
+
+# ── Leader Election ───────────────────────────────────────────────────
+leader-election:
+  # Override instance-id via env var LEADER_ELECTION_INSTANCE_ID
+  # instance-id: ${HOSTNAME:server-1}
+  lease-duration-seconds: 30       # Lease TTL before a crash is detected
+  heartbeat-interval-seconds: 10   # How often the leader refreshes
+  election-interval-seconds: 5     # How often followers retry
+  election-group: DEFAULT          # Partition key — change for different elections
+  table-name: leader_election_lease
+
+# ── Actuator (health check includes leadership status) ───────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always

@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MODE=MSSQLServer;DATABASE_TO_UPPER=false
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+    hikari:
+      maximum-pool-size: 2
+
+leader-election:
+  instance-id: test-instance
+  lease-duration-seconds: 5
+  heartbeat-interval-seconds: 2
+  election-interval-seconds: 1
+  election-group: TEST
+  table-name: leader_election_lease
