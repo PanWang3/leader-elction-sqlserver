@@ -17,6 +17,125 @@
 | **Spring Boot Actuator** | 暴露 `/actuator/health` 显示 Leader/Follower 状态，可直接对接 K8s 就绪探针 |
 | **H2 兼容测试** | 测试环境使用 H2（MSSQL 兼容模式），无需真实 SQL Server |
 | **运维清理** | 定时清理过期租约行，防止表膨胀 |
+| **第三方库引用** | Spring Boot AutoConfiguration 自动装配，消费方零代码配置即可集成 |
+
+## 作为第三方库使用
+
+本项目可直接作为 Maven 依赖引入到任何 Spring Boot 3.2+ 项目中，无需复制代码。
+
+### 1. 添加依赖
+
+**Maven:**
+
+```xml
+<dependency>
+    <groupId>com.example</groupId>
+    <artifactId>leader-election</artifactId>
+    <version>1.0.0</version>
+</dependency>
+```
+
+**Gradle:**
+
+```groovy
+implementation 'com.example:leader-election:1.0.0'
+```
+
+### 2. 引入必需的运行时依赖
+
+框架核心依赖 `spring-boot-starter-jdbc` 和 SQL Server 驱动。按需引入可选模块：
+
+```xml
+<!-- 必需：数据库连接 -->
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-jdbc</artifactId>
+</dependency>
+
+<!-- 必需：SQL Server JDBC 驱动 -->
+<dependency>
+    <groupId>com.microsoft.sqlserver</groupId>
+    <artifactId>mssql-jdbc</artifactId>
+</dependency>
+
+<!-- 可选：REST API（/api/election/* 端点） -->
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-web</artifactId>
+</dependency>
+
+<!-- 可选：Actuator 健康检查（/actuator/health 显示 Leader 状态） -->
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-actuator</artifactId>
+</dependency>
+```
+
+### 3. 配置
+
+```yaml
+# application.yml
+spring:
+  datasource:
+    url: jdbc:sqlserver://your-host:1433;databaseName=your_db;encrypt=true;trustServerCertificate=true
+    username: sa
+    password: ${DB_PASSWORD}
+
+leader-election:
+  instance-id: ${HOSTNAME:server-1}
+  lease-duration-seconds: 30
+  heartbeat-interval-seconds: 10
+  election-interval-seconds: 5
+```
+
+**无需任何 Java 代码** — Spring Boot AutoConfiguration 自动装配所有 Bean。
+
+### 4. 实现业务回调
+
+```java
+@Component
+public class MyLeaderListener implements LeadershipListener {
+
+    @Override
+    public void onLeaderAcquired(LeaderLease lease) {
+        // 成为 Leader：启动定时任务、消费队列……
+    }
+
+    @Override
+    public void onLeaderLost() {
+        // 失去 Leader：停止定时任务、排空队列……
+    }
+}
+```
+
+### 5. 查询当前状态
+
+```java
+@Autowired
+private LeaderElectionService electionService;
+
+// 判断当前实例是否是 Leader
+if (electionService.isLeader()) {
+    // 执行 Leader 专属逻辑
+}
+
+// 查询谁是当前 Leader
+Optional<LeaderLease> leader = electionService.findCurrentLeader();
+```
+
+### 自动装配机制
+
+引入依赖后，框架通过 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` 自动注册以下配置类：
+
+| 自动配置类 | 激活条件 | 提供的 Bean |
+|---|---|---|
+| `LeaderElectionAutoConfiguration` | classpath 存在 `JdbcTemplate` | `LeaderElectionRepository`、`LeaderElectionService`、`LeaderElectionScheduler`、`LeaderElectionLifecycle` |
+| `LeaderElectionWebAutoConfiguration` | 存在 `spring-boot-starter-web` + Servlet 环境 | `LeaderElectionController`（REST API） |
+| `LeaderElectionActuatorAutoConfiguration` | 存在 `spring-boot-starter-actuator` | `LeaderElectionHealthIndicator`（健康检查） |
+
+所有 Bean 使用 `@ConditionalOnMissingBean`，消费方可通过声明同名 Bean 覆盖默认实现。
+
+---
 
 ## 架构
 

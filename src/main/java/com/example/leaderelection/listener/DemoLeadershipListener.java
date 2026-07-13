@@ -2,16 +2,17 @@ package com.example.leaderelection.listener;
 
 import com.example.leaderelection.core.LeaderLease;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 
 /**
  * 演示用监听器，记录领导权转换日志。
  * <p>
  * 请将其替换为实际的业务逻辑 — 启动作业调度器、
  * 切换功能开关、分配资源等。
+ * <p>
+ * <b>注意：</b>此类为演示用途，不作为 Spring Bean 自动注册。
+ * 在消费方项目中通过 {@code @Bean} 或 {@code @Component} 手动注册。
  */
 @Slf4j
-@Component
 public class DemoLeadershipListener implements LeadershipListener {
 
     @Override

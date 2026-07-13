@@ -15,35 +15,46 @@
     <artifactId>leader-election</artifactId>
     <version>1.0.0</version>
     <name>leader-election</name>
-    <description>SQL Server-based Leader Election for distributed services</description>
+    <description>SQL Server-based Leader Election library for distributed services</description>
 
     <properties>
         <java.version>17</java.version>
     </properties>
 
     <dependencies>
-        <!-- Spring Boot Starters -->
+        <!-- Spring Boot Autoconfigure（library 核心依赖） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+        </dependency>
+
+        <!-- Spring Boot JDBC（必需 — 数据库访问基础） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-jdbc</artifactId>
         </dependency>
+
+        <!-- Spring Boot Web（可选 — 仅需要 REST API 时引入） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
+            <optional>true</optional>
         </dependency>
+
+        <!-- Spring Boot Actuator（可选 — 仅需要健康检查端点时引入） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+            <optional>true</optional>
         </dependency>
 
-        <!-- SQL Server JDBC Driver -->
+        <!-- SQL Server JDBC Driver（可选 — 消费方可引入自己的驱动版本） -->
         <dependency>
             <groupId>com.microsoft.sqlserver</groupId>
             <artifactId>mssql-jdbc</artifactId>
             <version>12.4.2.jre11</version>
+            <optional>true</optional>
         </dependency>
-
-        <!-- HikariCP (bundled with Spring Boot JDBC starter) -->
 
         <!-- Lombok -->
         <dependency>
@@ -65,20 +76,5 @@
         </dependency>
     </dependencies>
 
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-maven-plugin</artifactId>
-                <configuration>
-                    <excludes>
-                        <exclude>
-                            <groupId>org.projectlombok</groupId>
-                            <artifactId>lombok</artifactId>
-                        </exclude>
-                    </excludes>
-                </configuration>
-            </plugin>
-        </plugins>
-    </build>
+    <!-- 不打 fat JAR — 这是一个 library，消费方自行引入 -->
 </project>

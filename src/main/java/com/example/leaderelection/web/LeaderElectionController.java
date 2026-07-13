@@ -11,6 +11,9 @@ import java.util.Optional;
 
 /**
  * 用于查看和管理选举状态的轻量级 REST API。
+ * <p>
+ * 此类由 {@link com.example.leaderelection.autoconfigure.LeaderElectionWebAutoConfiguration}
+ * 在 Web 环境中按需实例化。
  */
 @RestController
 @RequestMapping("/api/election")

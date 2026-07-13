@@ -1,0 +1,3 @@
+com.example.leaderelection.autoconfigure.LeaderElectionAutoConfiguration
+com.example.leaderelection.autoconfigure.LeaderElectionWebAutoConfiguration
+com.example.leaderelection.autoconfigure.LeaderElectionActuatorAutoConfiguration
